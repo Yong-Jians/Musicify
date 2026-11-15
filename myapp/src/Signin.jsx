@@ -23,6 +23,14 @@ function SignIn() {
             return
         }
 
+        
+        if (usernameText.length <= 5 && usernameText.length >= 21 ) {
+            alert("username must be between 5 to 21 characters long.")
+            return
+        }
+
+        
+
         if (PasswordText != ConfrimText) {
             alert("Fields do not match")
             return
