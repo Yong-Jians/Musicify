@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react"
+import { useEffect, useState, useRef, useCallback, useMemo } from "react"
 import { useNavigate } from "react-router"
 import "./mainpage.css"
 
@@ -25,7 +25,7 @@ function MainPage() {
     const [newPlaylistName, setNewPlaylistName] = useState("")
     const [editChangesContainer, setEditContainer] = useState(false)
     const [edited, setEdited] = useState("")
-    const [selectedFile,setSelectedFile] = useState(null)
+    const [selectedFile, setSelectedFile] = useState(null)
 
     const currentaudio = useRef(null)
     const AudioContextWF = useRef(null)
@@ -34,17 +34,20 @@ function MainPage() {
     let songPosition = 0;
 
 
-    const renderplaylist = playlists.map((playlist,index) => {
+    const renderplaylist = useMemo(() => {
         return (
-            <div className="playlist-container-mini" key={index}>
-                <button className="playlist-container-mini" onClick={() => { setSelected(playlist.name), setCurrentPlayListID(playlist.id), LoadPlaylist(playlist.id) }}>
-                    <h4>{playlist.name}</h4>
-                    <button onClick={() => { editChangesContainer ? (setEditContainer(false)) : (setEditContainer(true)), setEdited(playlist.name) }}>Edit</button>
-                    <button onClick={() => {deletePlaylist(playlist.id,playlist.name)}}>Delete</button>
-                </button>
-            </div>
-        )
-    })
+            playlists.map((playlist, index) => {
+                return (
+                    <div className="playlist-container-mini" key={index}>
+                        <button className="playlist-container-mini" onClick={() => { setSelected(playlist.name), setCurrentPlayListID(playlist.id), LoadPlaylist(playlist.id) }}>
+                            <h4>{playlist.name}</h4>
+                            <button onClick={() => { editChangesContainer ? (setEditContainer(false)) : (setEditContainer(true)), setEdited(playlist.name) }}>Edit</button>
+                            <button onClick={() => { deletePlaylist(playlist.id, playlist.name) }}>Delete</button>
+                        </button>
+                    </div>
+                )
+            }))
+    }, [deletePlaylist, LoadPlaylist, playlists, editChangesContainer])
 
 
     const LoadVisualBars = VisualArray.map((value, index) => {
@@ -57,9 +60,9 @@ function MainPage() {
 
 
 
-    const LoadMusicList = MusicList.map((song,index) => {
+    const LoadMusicList = MusicList.map((song) => {
         return (
-            <div id={song.title}  className={CurrentSongName === song.title ? "active" : "Song"} key={song.id}  >
+            <div id={song.title} className={CurrentSongName === song.title ? "active" : "Song"} key={song.id}  >
                 <p style={{ position: "absolute" }}  >{song.title}</p>
 
                 <div className="OptionsDiv">
@@ -76,24 +79,24 @@ function MainPage() {
     })
 
     async function VerifyToken() {
-    const response = await fetch("/api/GetToken");
+        const response = await fetch("/api/GetToken");
 
-    if (!response.ok) {
-        navigate("/");
-        return null;
+        if (!response.ok) {
+            navigate("/");
+            return null;
+        }
+
+        const data = await response.json();
+
+        if (data.status !== "success") {
+            navigate("/");
+            return null;
+        }
+
+        return data.Token;
     }
 
-    const data = await response.json();
-
-    if (data.status !== "success") {
-        navigate("/");
-        return null;
-    }
-
-    return data.Token;
-}
-
-    async function GetPlaylist() {
+    const GetPlaylist = useCallback(async () => {
         const Token = await VerifyToken()
 
         const response = await fetch(`/api/GetPlayList/${Token["id"]}`)
@@ -101,7 +104,7 @@ function MainPage() {
         const data = await response.json()
 
         setplaylist(data.result)
-    }
+    }, [VerifyToken])
 
     async function CreatePlaylist() {
         const Token = await VerifyToken()
@@ -155,7 +158,7 @@ function MainPage() {
 
     function LoadSong(song) {
 
-        const {data} = supabase.storage.from("Music").getPublicUrl(song.filename)
+        const { data } = supabase.storage.from("Music").getPublicUrl(song.filename)
 
         const audio = new Audio(data.publicUrl)
 
@@ -229,9 +232,7 @@ function MainPage() {
     }
 
 
-
-
-    function PlaySong(song) {
+    const PlaySong = useCallback((song) => {
         if (Playing) {
             ChangePlaying(false)
             currentaudio.current?.pause()
@@ -249,7 +250,12 @@ function MainPage() {
         currentaudio.current.play()
 
         update()
-    }
+    }, [Playing, MusicList, LoadSong, update])
+
+
+    // function PlaySong(song) {
+
+    // }
 
 
     function PauseSong() {
@@ -289,8 +295,8 @@ function MainPage() {
             return
         }
 
-       if (!isYoutubeUrl(InputText)) {
-        return ChangeDownloadState("Error , only youtube links are allowed!")
+        if (!isYoutubeUrl(InputText)) {
+            return ChangeDownloadState("Error , only youtube links are allowed!")
         }
 
 
@@ -384,36 +390,36 @@ function MainPage() {
         }
 
         const formdata = new FormData()
-        formdata.append("file",selectedFile)
-        formdata.append("playlist_id",currentPlaylistID)
+        formdata.append("file", selectedFile)
+        formdata.append("playlist_id", currentPlaylistID)
 
-        const response = await fetch("/api/uploadSongs",{
-            method : "POST",
-           body : formdata
+        const response = await fetch("/api/uploadSongs", {
+            method: "POST",
+            body: formdata
         })
 
         const data = await response.json()
 
-                ChangeDownloadState("Downloading....")
+        ChangeDownloadState("Downloading....")
 
 
-                if (data.message == "Upload successful") {
-                    ChangeDownloadState(data.message)
-                    LoadPlaylist(currentPlaylistID)
-                }
+        if (data.message == "Upload successful") {
+            ChangeDownloadState(data.message)
+            LoadPlaylist(currentPlaylistID)
+        }
 
 
 
     }
 
-    async function deletePlaylist(id,name) {
+    async function deletePlaylist(id, name) {
         const confrim = confirm(`Delete playlist ${name} ?`)
 
 
-        if (confrim === false) {return}
+        if (confrim === false) { return }
 
-        const response = await fetch(`/api/deletePlaylist/${id}`,{
-            method : "DELETE"
+        const response = await fetch(`/api/deletePlaylist/${id}`, {
+            method: "DELETE"
         })
 
         const data = await response.json()
@@ -468,19 +474,19 @@ function MainPage() {
             )}
 
             {currentPlaylistSelected ? (
-            <div className="AddSong">
-                <input id="Input" type="text" placeholder="Paste youtube link to put in playlist:"></input>
-                <button onClick={DownloadSongs}>submit</button>
+                <div className="AddSong">
+                    <input id="Input" type="text" placeholder="Paste youtube link to put in playlist:"></input>
+                    <button onClick={DownloadSongs}>submit</button>
 
 
-                <p>if it doesn't work, upload your mp3 files here.</p>
-                <input type="file" onChange={(e) => {setSelectedFile(e.target.files[0])}} accept=".mp3"  ></input>
-                <button onClick={uploadSongs}>Upload song</button>
+                    <p>if it doesn't work, upload your mp3 files here.</p>
+                    <input type="file" onChange={(e) => { setSelectedFile(e.target.files[0]) }} accept=".mp3"  ></input>
+                    <button onClick={uploadSongs}>Upload song</button>
 
-                                <p>{DownloadState || "Status:"}</p>
-            </div>
-            )  : (
-                <h1 style={{position : "absolute" , left : "45%" , transform : "translate(-50%,-50%)" , bottom : "50%"}}>Select or create your playlist!</h1>
+                    <p>{DownloadState || "Status:"}</p>
+                </div>
+            ) : (
+                <h1 style={{ position: "absolute", left: "45%", transform: "translate(-50%,-50%)", bottom: "50%" }}>Select or create your playlist!</h1>
             )}
 
 

@@ -73,6 +73,11 @@ const upload = multer({ storage: multer.memoryStorage(), limits: 50 * 1024 * 102
 // });
 
 
+router.get("/Health",(req,res)=> {
+    return res.status(200).json({status : "ready"})
+})
+
+
 router.post("/uploadSongs", VerifyToken, upload.single("file"), async (req, res) => {
 
     let uploadedPath;
